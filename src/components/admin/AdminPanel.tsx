@@ -232,6 +232,17 @@ export function AdminPanel({
     setForm(getInitialFormState(activeTab));
   };
 
+  const formatErr = (err: any, fallback: string) => {
+    const raw = err?.message || '';
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.error) return `${parsed.error} (${parsed.operationType} · ${parsed.path})`;
+    } catch {
+      // plain string
+    }
+    return raw || fallback;
+  };
+
   const handleDelete = async (id: string) => {
     setStatusMsg(null);
     try {
@@ -239,7 +250,7 @@ export function AdminPanel({
       if (editingId === id) handleCancelEdit();
       setStatusMsg({ type: 'ok', text: 'Item removed from live portal.' });
     } catch (err: any) {
-      setStatusMsg({ type: 'err', text: err?.message || 'Delete failed.' });
+      setStatusMsg({ type: 'err', text: formatErr(err, 'Delete failed.') });
     }
   };
 
@@ -258,7 +269,7 @@ export function AdminPanel({
       setEditingId(null);
       setForm(getInitialFormState(activeTab));
     } catch (err: any) {
-      setStatusMsg({ type: 'err', text: err?.message || 'Failed to save changes.' });
+      setStatusMsg({ type: 'err', text: formatErr(err, 'Failed to save changes.') });
     } finally {
       setSaving(false);
     }
@@ -274,7 +285,7 @@ export function AdminPanel({
         text: 'Starter Fall-2023 Section A data loaded across all 12 modules.',
       });
     } catch (err: any) {
-      setStatusMsg({ type: 'err', text: err?.message || 'Could not load starter data.' });
+      setStatusMsg({ type: 'err', text: formatErr(err, 'Could not load starter data.') });
     } finally {
       setSeeding(false);
     }
@@ -289,7 +300,7 @@ export function AdminPanel({
       setShowCoAdmin(false);
       setStatusMsg({ type: 'ok', text: 'Co-CR admin access added.' });
     } catch (err: any) {
-      setStatusMsg({ type: 'err', text: err?.message || 'Failed to add Co-CR.' });
+      setStatusMsg({ type: 'err', text: formatErr(err, 'Failed to add Co-CR.') });
     }
   };
 

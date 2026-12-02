@@ -5,8 +5,6 @@ import {
   doc,
   getDoc,
   onSnapshot,
-  orderBy,
-  query,
   serverTimestamp,
   setDoc,
   Unsubscribe,
@@ -41,14 +39,23 @@ export function subscribeCollection<T>(
   onData: (items: T[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const q = query(collection(db, collectionName), orderBy(orderField, orderDir));
+  const ref = collection(db, collectionName);
   return onSnapshot(
-    q,
+    ref,
     (snapshot) => {
       const items = snapshot.docs.map((d) => ({
         id: d.id,
         ...(d.data() as Omit<T, 'id'>),
       })) as T[];
+      items.sort((a: any, b: any) => {
+        const av = a[orderField];
+        const bv = b[orderField];
+        const aVal = av && typeof av.toMillis === 'function' ? av.toMillis() : String(av ?? '');
+        const bVal = bv && typeof bv.toMillis === 'function' ? bv.toMillis() : String(bv ?? '');
+        if (aVal < bVal) return orderDir === 'asc' ? -1 : 1;
+        if (aVal > bVal) return orderDir === 'asc' ? 1 : -1;
+        return 0;
+      });
       onData(items);
     },
     (error) => {
