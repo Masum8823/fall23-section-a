@@ -1,0 +1,478 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'masum688823@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidReqString(data, field, minLen, maxLen) {
+      return (field in data) && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+    }
+
+    function isValidOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidAuthor(data) {
+      return isValidReqString(data, 'authorId', 1, 128)
+        && data.authorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorId == request.auth.uid;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidNotice(data) {
+      return data.keys().hasAll(['title', 'content', 'category', 'pinned', 'authorId', 'authorName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'content', 'category', 'pinned', 'attachmentUrl', 'attachmentName', 'authorId', 'authorName', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'title', 1, 200)
+        && isValidReqString(data, 'content', 1, 5000)
+        && data.category in ['Academic', 'Exam', 'Event', 'Urgent', 'General']
+        && data.pinned is bool
+        && isValidOptString(data, 'attachmentUrl', 750000)
+        && isValidOptString(data, 'attachmentName', 200)
+        && isValidReqString(data, 'authorName', 1, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoutineSlot(data) {
+      return data.keys().hasAll(['day', 'startTime', 'endTime', 'courseCode', 'courseTitle', 'room', 'instructor', 'classType', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['day', 'startTime', 'endTime', 'courseCode', 'courseTitle', 'room', 'instructor', 'classType', 'authorId', 'createdAt', 'updatedAt'])
+        && data.day in ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday']
+        && isValidReqString(data, 'startTime', 1, 20)
+        && isValidReqString(data, 'endTime', 1, 20)
+        && isValidReqString(data, 'courseCode', 1, 30)
+        && isValidReqString(data, 'courseTitle', 1, 150)
+        && isValidReqString(data, 'room', 1, 50)
+        && isValidReqString(data, 'instructor', 1, 100)
+        && data.classType in ['Theory', 'Lab', 'Tutorial']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoutineSheet(data) {
+      return data.keys().hasAll(['title', 'semester', 'fileUrl', 'fileName', 'fileType', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'semester', 'fileUrl', 'fileName', 'fileType', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'title', 1, 200)
+        && isValidReqString(data, 'semester', 1, 80)
+        && isValidReqString(data, 'fileUrl', 1, 800000)
+        && isValidReqString(data, 'fileName', 1, 200)
+        && data.fileType in ['image', 'pdf', 'link']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassUpdate(data) {
+      return data.keys().hasAll(['courseCode', 'courseTitle', 'updateType', 'date', 'newInfo', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseCode', 'courseTitle', 'updateType', 'date', 'originalInfo', 'newInfo', 'note', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'courseCode', 1, 30)
+        && isValidReqString(data, 'courseTitle', 1, 150)
+        && data.updateType in ['Cancelled', 'Room Changed', 'Extra Class', 'Rescheduled']
+        && isValidReqString(data, 'date', 1, 30)
+        && isValidOptString(data, 'originalInfo', 150)
+        && isValidReqString(data, 'newInfo', 1, 200)
+        && isValidOptString(data, 'note', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamItem(data) {
+      return data.keys().hasAll(['courseCode', 'courseTitle', 'examType', 'examDate', 'resultFileType', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseCode', 'courseTitle', 'examType', 'examDate', 'examTime', 'room', 'syllabus', 'resultFileUrl', 'resultFileName', 'resultFileType', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'courseCode', 1, 30)
+        && isValidReqString(data, 'courseTitle', 1, 150)
+        && data.examType in ['Quiz', 'Midterm', 'Final', 'Lab Test', 'Result Sheet']
+        && isValidReqString(data, 'examDate', 1, 40)
+        && isValidOptString(data, 'examTime', 40)
+        && isValidOptString(data, 'room', 60)
+        && isValidOptString(data, 'syllabus', 2000)
+        && isValidOptString(data, 'resultFileUrl', 800000)
+        && isValidOptString(data, 'resultFileName', 200)
+        && data.resultFileType in ['none', 'image', 'pdf', 'link']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignmentItem(data) {
+      return data.keys().hasAll(['courseCode', 'title', 'description', 'deadline', 'status', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseCode', 'title', 'description', 'deadline', 'submissionLink', 'attachmentUrl', 'attachmentName', 'status', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'courseCode', 1, 30)
+        && isValidReqString(data, 'title', 1, 200)
+        && isValidReqString(data, 'description', 1, 3000)
+        && isValidReqString(data, 'deadline', 1, 40)
+        && isValidOptString(data, 'submissionLink', 500)
+        && isValidOptString(data, 'attachmentUrl', 800000)
+        && isValidOptString(data, 'attachmentName', 200)
+        && data.status in ['Open', 'Extended', 'Closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyMaterial(data) {
+      return data.keys().hasAll(['courseCode', 'title', 'materialType', 'fileUrl', 'fileName', 'fileFormat', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseCode', 'title', 'materialType', 'description', 'fileUrl', 'fileName', 'fileFormat', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'courseCode', 1, 30)
+        && isValidReqString(data, 'title', 1, 200)
+        && data.materialType in ['Slides', 'Notes', 'PDF Book', 'Lab Manual', 'Past Question']
+        && isValidOptString(data, 'description', 1000)
+        && isValidReqString(data, 'fileUrl', 1, 800000)
+        && isValidReqString(data, 'fileName', 1, 200)
+        && data.fileFormat in ['pdf', 'image', 'link']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourseInfo(data) {
+      return data.keys().hasAll(['courseCode', 'courseTitle', 'credits', 'teacherName', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseCode', 'courseTitle', 'credits', 'teacherName', 'teacherDesignation', 'officeRoom', 'syllabusSummary', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'courseCode', 1, 30)
+        && isValidReqString(data, 'courseTitle', 1, 150)
+        && data.credits is number && data.credits > 0 && data.credits <= 10
+        && isValidReqString(data, 'teacherName', 1, 120)
+        && isValidOptString(data, 'teacherDesignation', 100)
+        && isValidOptString(data, 'officeRoom', 80)
+        && isValidOptString(data, 'syllabusSummary', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSectionEvent(data) {
+      return data.keys().hasAll(['title', 'eventType', 'eventDate', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'eventType', 'eventDate', 'eventTime', 'venue', 'description', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'title', 1, 200)
+        && data.eventType in ['Presentation', 'Holiday', 'Program', 'Workshop', 'Academic']
+        && isValidReqString(data, 'eventDate', 1, 30)
+        && isValidOptString(data, 'eventTime', 40)
+        && isValidOptString(data, 'venue', 120)
+        && isValidOptString(data, 'description', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImportantLink(data) {
+      return data.keys().hasAll(['title', 'category', 'url', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'url', 'courseCode', 'description', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'title', 1, 150)
+        && data.category in ['Google Classroom', 'Google Drive', 'Google Meet', 'University Portal', 'Community']
+        && isValidReqString(data, 'url', 1, 500)
+        && isValidOptString(data, 'courseCode', 30)
+        && isValidOptString(data, 'description', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentRecord(data) {
+      return data.keys().hasAll(['studentId', 'name', 'role', 'batch', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'name', 'role', 'batch', 'note', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'studentId', 1, 40)
+        && isValidReqString(data, 'name', 1, 120)
+        && data.role in ['CR', 'Co-CR', 'Student']
+        && isValidReqString(data, 'batch', 1, 40)
+        && isValidOptString(data, 'note', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryPhoto(data) {
+      return data.keys().hasAll(['title', 'eventLabel', 'date', 'imageUrl', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'eventLabel', 'date', 'imageUrl', 'caption', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidReqString(data, 'title', 1, 150)
+        && isValidReqString(data, 'eventLabel', 1, 100)
+        && isValidReqString(data, 'date', 1, 30)
+        && isValidReqString(data, 'imageUrl', 1, 800000)
+        && isValidOptString(data, 'caption', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'createdAt'])
+        && isValidReqString(data, 'email', 3, 150)
+        && isValidReqString(data, 'name', 1, 120)
+        && data.role in ['CR', 'Admin']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(noticeId)
+        && isValidNotice(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(noticeId)
+        && isValidNotice(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'pinned', 'attachmentUrl', 'attachmentName', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    match /routines/{routineId} {
+      allow get: if isValidId(routineId);
+      allow list: if resource.data.courseCode is string;
+      allow create: if isAdmin()
+        && isValidId(routineId)
+        && isValidRoutineSlot(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(routineId)
+        && isValidRoutineSlot(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['day', 'startTime', 'endTime', 'courseCode', 'courseTitle', 'room', 'instructor', 'classType', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(routineId);
+    }
+
+    match /routineSheets/{sheetId} {
+      allow get: if isValidId(sheetId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(sheetId)
+        && isValidRoutineSheet(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(sheetId)
+        && isValidRoutineSheet(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'semester', 'fileUrl', 'fileName', 'fileType', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(sheetId);
+    }
+
+    match /classUpdates/{updateId} {
+      allow get: if isValidId(updateId);
+      allow list: if resource.data.courseCode is string;
+      allow create: if isAdmin()
+        && isValidId(updateId)
+        && isValidClassUpdate(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(updateId)
+        && isValidClassUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'courseTitle', 'updateType', 'date', 'originalInfo', 'newInfo', 'note', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+
+    match /exams/{examId} {
+      allow get: if isValidId(examId);
+      allow list: if resource.data.courseCode is string;
+      allow create: if isAdmin()
+        && isValidId(examId)
+        && isValidExamItem(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(examId)
+        && isValidExamItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'courseTitle', 'examType', 'examDate', 'examTime', 'room', 'syllabus', 'resultFileUrl', 'resultFileName', 'resultFileType', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(examId);
+    }
+
+    match /assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(assignmentId)
+        && isValidAssignmentItem(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(assignmentId)
+        && isValidAssignmentItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'title', 'description', 'deadline', 'submissionLink', 'attachmentUrl', 'attachmentName', 'status', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(materialId)
+        && isValidStudyMaterial(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(materialId)
+        && isValidStudyMaterial(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'title', 'materialType', 'description', 'fileUrl', 'fileName', 'fileFormat', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(materialId);
+    }
+
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId);
+      allow list: if resource.data.courseCode is string;
+      allow create: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourseInfo(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourseInfo(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseCode', 'courseTitle', 'credits', 'teacherName', 'teacherDesignation', 'officeRoom', 'syllabusSummary', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(eventId)
+        && isValidSectionEvent(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(eventId)
+        && isValidSectionEvent(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'eventType', 'eventDate', 'eventTime', 'venue', 'description', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    match /links/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(linkId)
+        && isValidImportantLink(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(linkId)
+        && isValidImportantLink(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'url', 'courseCode', 'description', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    match /students/{studentDocId} {
+      allow get: if isValidId(studentDocId);
+      allow list: if resource.data.studentId is string;
+      allow create: if isAdmin()
+        && isValidId(studentDocId)
+        && isValidStudentRecord(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(studentDocId)
+        && isValidStudentRecord(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['studentId', 'name', 'role', 'batch', 'note', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(studentDocId);
+    }
+
+    match /gallery/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(photoId)
+        && isValidGalleryPhoto(incoming())
+        && isValidAuthor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(photoId)
+        && isValidGalleryPhoto(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'eventLabel', 'date', 'imageUrl', 'caption', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    // Strict PII-isolated admin registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role'])
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    // Connection check document (read-only connectivity check)
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}

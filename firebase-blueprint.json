@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "Notice": {
+      "title": "Notice",
+      "description": "Official announcement or regular notice for Fall-2023 Section A.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "category": { "type": "string", "enum": ["Academic", "Exam", "Event", "Urgent", "General"] },
+        "pinned": { "type": "boolean" },
+        "attachmentUrl": { "type": "string", "maxLength": 750000 },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "category", "pinned", "authorId", "authorName", "createdAt", "updatedAt"]
+    },
+    "RoutineSlot": {
+      "title": "RoutineSlot",
+      "description": "A single weekly class schedule slot.",
+      "type": "object",
+      "properties": {
+        "day": { "type": "string", "enum": ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] },
+        "startTime": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "endTime": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "courseCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "room": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "instructor": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "classType": { "type": "string", "enum": ["Theory", "Lab", "Tutorial"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["day", "startTime", "endTime", "courseCode", "courseTitle", "room", "instructor", "classType", "authorId", "createdAt", "updatedAt"]
+    },
+    "RoutineSheet": {
+      "title": "RoutineSheet",
+      "description": "Uploaded full class routine PDF or image sheet.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "semester": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fileUrl": { "type": "string", "minLength": 1, "maxLength": 800000 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileType": { "type": "string", "enum": ["image", "pdf", "link"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "semester", "fileUrl", "fileName", "fileType", "authorId", "createdAt", "updatedAt"]
+    },
+    "ClassUpdate": {
+      "title": "ClassUpdate",
+      "description": "Live class cancellation, room change, or extra class notification.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "updateType": { "type": "string", "enum": ["Cancelled", "Room Changed", "Extra Class", "Rescheduled"] },
+        "date": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "originalInfo": { "type": "string", "maxLength": 150 },
+        "newInfo": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseCode", "courseTitle", "updateType", "date", "newInfo", "authorId", "createdAt", "updatedAt"]
+    },
+    "ExamItem": {
+      "title": "ExamItem",
+      "description": "Exam date, syllabus, or uploaded marks/result sheet.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "examType": { "type": "string", "enum": ["Quiz", "Midterm", "Final", "Lab Test", "Result Sheet"] },
+        "examDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "examTime": { "type": "string", "maxLength": 40 },
+        "room": { "type": "string", "maxLength": 60 },
+        "syllabus": { "type": "string", "maxLength": 2000 },
+        "resultFileUrl": { "type": "string", "maxLength": 800000 },
+        "resultFileName": { "type": "string", "maxLength": 200 },
+        "resultFileType": { "type": "string", "enum": ["none", "image", "pdf", "link"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseCode", "courseTitle", "examType", "examDate", "resultFileType", "authorId", "createdAt", "updatedAt"]
+    },
+    "AssignmentItem": {
+      "title": "AssignmentItem",
+      "description": "Assignment or project details with deadline and submission link.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "deadline": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "submissionLink": { "type": "string", "maxLength": 500 },
+        "attachmentUrl": { "type": "string", "maxLength": 800000 },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["Open", "Extended", "Closed"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseCode", "title", "description", "deadline", "status", "authorId", "createdAt", "updatedAt"]
+    },
+    "StudyMaterial": {
+      "title": "StudyMaterial",
+      "description": "Course PDF, slide deck, note, or lab resource.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "materialType": { "type": "string", "enum": ["Slides", "Notes", "PDF Book", "Lab Manual", "Past Question"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "fileUrl": { "type": "string", "minLength": 1, "maxLength": 800000 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileFormat": { "type": "string", "enum": ["pdf", "image", "link"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseCode", "title", "materialType", "fileUrl", "fileName", "fileFormat", "authorId", "createdAt", "updatedAt"]
+    },
+    "CourseInfo": {
+      "title": "CourseInfo",
+      "description": "Course code, title, instructor, credits, and syllabus overview.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "credits": { "type": "number" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teacherDesignation": { "type": "string", "maxLength": 100 },
+        "officeRoom": { "type": "string", "maxLength": 80 },
+        "syllabusSummary": { "type": "string", "maxLength": 2000 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseCode", "courseTitle", "credits", "teacherName", "authorId", "createdAt", "updatedAt"]
+    },
+    "SectionEvent": {
+      "title": "SectionEvent",
+      "description": "Presentation, holiday, academic date, or section program.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "eventType": { "type": "string", "enum": ["Presentation", "Holiday", "Program", "Workshop", "Academic"] },
+        "eventDate": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "eventTime": { "type": "string", "maxLength": 40 },
+        "venue": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "eventType", "eventDate", "authorId", "createdAt", "updatedAt"]
+    },
+    "ImportantLink": {
+      "title": "ImportantLink",
+      "description": "External link for Google Classroom, Drive, Meet, or portal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "category": { "type": "string", "enum": ["Google Classroom", "Google Drive", "Google Meet", "University Portal", "Community"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "courseCode": { "type": "string", "maxLength": 30 },
+        "description": { "type": "string", "maxLength": 500 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "url", "authorId", "createdAt", "updatedAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Public non-PII directory entry with student name, ID, and section role.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["CR", "Co-CR", "Student"] },
+        "batch": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 300 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "name", "role", "batch", "authorId", "createdAt", "updatedAt"]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Section activity or memory photo with caption.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "eventLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 800000 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "eventLabel", "date", "imageUrl", "authorId", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized CR / Admin user record for RBAC.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["CR", "Admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/notices/{noticeId}": { "schema": "Notice", "description": "Section notices and announcements" },
+    "/routines/{routineId}": { "schema": "RoutineSlot", "description": "Weekly class routine schedule slots" },
+    "/routineSheets/{sheetId}": { "schema": "RoutineSheet", "description": "Uploaded routine image/PDF sheets" },
+    "/classUpdates/{updateId}": { "schema": "ClassUpdate", "description": "Live class cancellation, room change, and extra class updates" },
+    "/exams/{examId}": { "schema": "ExamItem", "description": "Exam schedules and uploaded marks/result sheets" },
+    "/assignments/{assignmentId}": { "schema": "AssignmentItem", "description": "Assignments, deadlines, and submission links" },
+    "/materials/{materialId}": { "schema": "StudyMaterial", "description": "PDFs, lecture slides, notes, and study resources" },
+    "/courses/{courseId}": { "schema": "CourseInfo", "description": "Course directory with faculty and credit details" },
+    "/events/{eventId}": { "schema": "SectionEvent", "description": "Calendar events, presentations, holidays, and programs" },
+    "/links/{linkId}": { "schema": "ImportantLink", "description": "Google Classroom, Drive, Meet, and portal links" },
+    "/students/{studentDocId}": { "schema": "StudentRecord", "description": "Public student directory with IDs and CR roles (no PII)" },
+    "/gallery/{photoId}": { "schema": "GalleryPhoto", "description": "Section memories and activity photos" },
+    "/admins/{adminUid}": { "schema": "AdminUser", "description": "Authorized CR admin accounts" }
+  }
+}

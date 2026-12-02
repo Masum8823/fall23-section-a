@@ -1,0 +1,6 @@
+{
+  "name": "Fall-2023 Section A — Academic Portal",
+  "description": "Official student portal and CR management dashboard for Fall-2023 Section A featuring live notices, weekly routine, class updates, exam results, assignments, study materials, courses, events, directory, and gallery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
